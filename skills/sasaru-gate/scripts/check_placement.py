@@ -24,20 +24,30 @@ BARE_DIRECTNESS = ROLES | {"true", "false", "yes", "no", "end card", "endcard", 
 WORD = re.compile(r"[A-Za-z\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
 PITCH = re.compile(
     r"product[\s-]*explainer|end[\s-]*card[\s-]*ad|"
+    r"download the app(?:\s+now)?|download now|buy[\s-]*now|"
     r"機能を紹介|機能紹介|使い方を紹介|製品を紹介|製品紹介|"
     r"アプリを紹介|アプリ紹介|商品を紹介|商品の機能|商品説明|"
-    r"ダウンロードして|今すぐ試",
+    r"ダウンロードして|今すぐ試|今すぐダウンロード",
     re.IGNORECASE,
 )
 
 
-def dates_to_str(obj):
+def dates_to_str(obj, seen=None):
     if isinstance(obj, (datetime.date, datetime.datetime)):
         return obj.isoformat()
+    if seen is None:
+        seen = set()
+    ident = id(obj)
     if isinstance(obj, dict):
-        return {k: dates_to_str(v) for k, v in obj.items()}
+        if ident in seen:
+            return None
+        seen.add(ident)
+        return {k: dates_to_str(v, seen) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [dates_to_str(v) for v in obj]
+        if ident in seen:
+            return None
+        seen.add(ident)
+        return [dates_to_str(v, seen) for v in obj]
     return obj
 
 
@@ -51,11 +61,20 @@ def split_playbook(text):
     return dates_to_str(loaded)
 
 
-def pitch_shaped(value) -> bool:
+def pitch_shaped(value, seen=None) -> bool:
+    if seen is None:
+        seen = set()
+    ident = id(value)
+    if ident in seen:
+        return False
     if isinstance(value, dict):
+        seen.add(ident)
         if value.get("of") == "product":
             return True
-        value = value.get("words") or value.get("line") or ""
+        return any(pitch_shaped(v, seen) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        seen.add(ident)
+        return any(pitch_shaped(v, seen) for v in value)
     if not isinstance(value, str):
         return False
     return PITCH.search(value) is not None
@@ -90,7 +109,12 @@ def check_placement(playbook, content=None) -> dict:
         subject_of, subject_words = None, ""
     else:
         subject_of = subject.get("of")
-        subject_words = subject.get("words") if isinstance(subject.get("words"), str) else ""
+        words_raw = subject.get("words")
+        if "words" in subject and not isinstance(words_raw, str):
+            errors.append("subject.words: say the world in words.")
+            subject_words = ""
+        else:
+            subject_words = words_raw if isinstance(words_raw, str) else ""
         if subject_of == "product" or pitch_shaped(subject):
             errors.append("subject: pitch-shaped. The video's subject is the reference world or Moguno, not the product.")
         elif route == "moguno" and subject_of != "moguno":
@@ -164,7 +188,7 @@ def main(argv=None) -> int:
         if args.content:
             loaded = yaml.safe_load(Path(args.content).read_text(encoding="utf-8"))
             content = dates_to_str(loaded) if not isinstance(loaded, str) else loaded
-    except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError, RecursionError) as exc:
         print(json.dumps({"ok": False, "errors": [f"unreadable: {exc}"]}, ensure_ascii=False))
         return 2
     result = check_placement(fm, content)

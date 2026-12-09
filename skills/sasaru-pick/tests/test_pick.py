@@ -107,6 +107,12 @@ def pitch_shaped_playbook_is_skipped():
 
 
 @case
+def english_pitch_message_is_refused():
+    _, r = run({"content": {"kind": "勉強法のコツ", "message": "Download the app now"}}, LIB)
+    assert r["status"] == "refused", r
+
+
+@case
 def no_content():
     _, r = run({"durationSec": 15}, LIB)
     assert r["status"] == "need-info"
