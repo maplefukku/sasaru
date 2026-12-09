@@ -2,14 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6,<7", "jsonschema>=4.23,<5"]
 # ///
-"""Watched-to-the-end fields pass plan.py. An empty story does not.
-
-verbalization.picture and verbalization.words follow their procedures:
-second 0 has no enter or leave, an undecided point is 決められない, and an
-unmeasured word box is 未計測 rather than a constant or a copied glyph.
-verbalization.accountPattern keeps the account headings and rejects a shot
-list, a seconds table, a view count, a source-text key, and null.
-"""
 
 from __future__ import annotations
 
@@ -30,7 +22,7 @@ SCHEMA = json.loads((ROOT / "schema" / "playbook.schema.json").read_text(encodin
 
 
 class Yaml12Loader(yaml.SafeLoader):
-    """YAML 1.2 booleans, matching plan.py, so yes/no/on stay strings."""
+    pass
 
 
 Yaml12Loader.yaml_implicit_resolvers = {
@@ -120,6 +112,16 @@ def main() -> int:
         "words": text.replace(
             f"  story: {story}",
             "  story: 完成の名前、普通の一手、画面の止まり、ほどけた着地、残る約束、指させる物、次の秒。",
+            1,
+        ),
+        "million": text.replace(
+            f"  story: {story}",
+            "  story: 完成の名前が先に出て、1.2 million views keep people watching until the last beat。",
+            1,
+        ),
+        "pattern-million": text.replace(
+            "物語の機械: 完成の名前が先に出て、普通の一手では届かない止まりが続き、その止まりがほどけるまで見る人は次の秒を待つ。人がその場でこの順を言い直せる。",
+            "物語の機械: 完成の名前が先に出て、1.2 million views keep people watching this account until the last beat。人がその場でこの順を言い直せる。",
             1,
         ),
     }
@@ -224,6 +226,20 @@ def main() -> int:
     for key in ("verbalization", "spread", "scenario"):
         del skipped[key]
     if not expect_schema(skipped, True, "omit when the format is not watched to the end"):
+        return 1
+
+    v3 = load_frontmatter(
+        (ROOT / "skills/sasaru-pick/tests/fixtures/playbooks/list-countdown-captions.md").read_text(
+            encoding="utf-8"
+        )
+    )
+    if not expect_schema(v3, True, "v3 payoff library playbook"):
+        return 1
+
+    v4_bare = copy.deepcopy(base)
+    for key in ("verbalization", "spread", "scenario"):
+        del v4_bare[key]
+    if not expect_schema(v4_bare, False, "v4 payoff without flow fields"):
         return 1
 
     print("ok flow schema")

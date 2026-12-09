@@ -65,7 +65,7 @@
       "allOf": [
         {
           "not": {
-            "pattern": "\\d[\\d,.]*\\s*(?:万|億)?\\s*(?:回|再生)|再生数|視聴回数|視聴数|view\\s*counts?"
+            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回|再生|[Vv]iews?|[Pp]lays?)|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
           }
         }
       ]
@@ -105,7 +105,7 @@
         },
         {
           "not": {
-            "pattern": "\\d[\\d,.]*\\s*(?:万|億)?\\s*(?:回|再生)|再生数|視聴回数"
+            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回|再生|[Vv]iews?|[Pp]lays?)|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
           }
         }
       ]
@@ -888,7 +888,7 @@
   },
   "properties": {
     "schema": {
-      "const": "sasaru-playbook/4"
+      "enum": ["sasaru-playbook/3", "sasaru-playbook/4"]
     },
     "id": {
       "description": "Kebab-case. Equals the file name without .md.",
@@ -2432,6 +2432,9 @@
     {
       "if": {
         "properties": {
+          "schema": {
+            "const": "sasaru-playbook/4"
+          },
           "beats": {
             "contains": {
               "type": "object",
@@ -2444,7 +2447,7 @@
             }
           }
         },
-        "required": ["beats"]
+        "required": ["schema", "beats"]
       },
       "then": {
         "required": ["verbalization", "spread", "scenario"]

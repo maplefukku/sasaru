@@ -24,6 +24,8 @@ jobs:
         run: python3 skills/sasaru-gate/tests/test_check_spread.py
       - name: plan spread
         run: python3 skills/sasaru-make/tests/test_plan_spread.py
+      - name: flow schema
+        run: python3 skills/sasaru/tests/test_flow_schema.py
       - name: adapters
         run: python3 -m unittest discover -s skills/sasaru-make/adapters/tests -t skills/sasaru-make/adapters/tests
       - name: render fetch gates
