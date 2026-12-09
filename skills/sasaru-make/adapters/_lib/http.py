@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -57,16 +58,27 @@ def urllib_transport(method: str, url: str, headers: dict, body: bytes | None, t
         return Response(e.code, e.read(), dict(e.headers or {}))
 
 
+def hostname(url: str) -> str:
+    """Host of url, lowercased, with a trailing DNS-root dot stripped so localhost. matches localhost."""
+    return ((urlsplit(url).hostname or "").lower().rstrip("."))
+
+
 def require_public_https(url: str) -> None:
     parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
+    host = hostname(url)
     if parts.scheme != "https" or not host:
         raise ProviderError(f"https でない URL は開きません: {parts.scheme}://{host}")
-    if host == "localhost" or host.endswith(".localhost") or host.endswith(".internal"):
+    if host == "localhost" or host.endswith((".localhost", ".internal", ".local")):
         raise ProviderError(f"内部のホストは開きません: {host}")
     try:
         ipaddress.ip_address(host.strip("[]"))
+        raise ProviderError(f"IP アドレスの URL は開きません: {host}")
     except ValueError:
+        pass
+    # inet_aton still accepts 2130706433, 127.1, 0x7f000001, 0177.0.0.1 as loopback.
+    try:
+        socket.inet_aton(host)
+    except OSError:
         return
     raise ProviderError(f"IP アドレスの URL は開きません: {host}")
 
@@ -92,7 +104,7 @@ class Client:
     def _headers_for(self, url: str, extra: dict | None) -> dict:
         parts = urlsplit(url)
         headers = {"User-Agent": "sasaru-make-adapters/0.1"}
-        if parts.scheme == "https" and (parts.hostname or "").lower() in self._auth_hosts:
+        if parts.scheme == "https" and hostname(url) in self._auth_hosts:
             headers.update(self._auth_headers(self._key))
         headers.update(extra or {})
         return headers

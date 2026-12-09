@@ -11,6 +11,7 @@ measurement definitions and tolerances come from lines.json. Models are read fro
 Prints one JSON object. Exit 0 pass, 2 bad input, 3 at least one column failed or stayed unmeasured.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -32,7 +33,11 @@ DEFAULT_LINES = HERE.parent / "lines.json"
 BUNDLED_PLAYBOOKS = HERE.parents[2] / "playbooks"
 CACHE = Path(os.environ.get("SASARU_CACHE", Path.home() / ".cache" / "sasaru"))
 YUNET = "face_detection_yunet_2023mar.onnx"
-YUNET_URL = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/" + YUNET
+YUNET_URL = (
+    "https://huggingface.co/opencv/opencv_zoo/resolve/"
+    "39a1451d0f9b23fc4ebaed06a277127efa0374d0/models/face_detection_yunet/" + YUNET
+)
+YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 ASPECTS = {"9:16": 9 / 16, "4:5": 4 / 5, "1:1": 1.0, "16:9": 16 / 9}
 INNER_PAUSE_MARKS = set("、，,・ 　")
 SR = 16000
@@ -54,6 +59,35 @@ def bgr_to_hex(b):
 
 def dbfs(v):
     return 20 * math.log10(max(v, 1e-9))
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(url: str, dest: Path, digest: str) -> Path:
+    if dest.exists() and dest.stat().st_size > 0 and sha256(dest) == digest:
+        return dest
+    if dest.exists():
+        dest.unlink()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
+    req = urllib.request.Request(url, headers={"User-Agent": "sasaru-gate"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+        if sha256(tmp) != digest:
+            raise ValueError(f"checksum mismatch for {dest.name}")
+        tmp.replace(dest)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    return dest
 
 
 # ---------- input ----------
@@ -566,9 +600,11 @@ def main():
         info = probe(video)
     except Exception as e:  # noqa: BLE001
         bad(str(e))
-    if a.fetch_models and not (CACHE / YUNET).is_file():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(YUNET_URL, CACHE / YUNET)
+    if a.fetch_models:
+        try:
+            fetch(YUNET_URL, CACHE / YUNET, YUNET_SHA256)
+        except Exception as e:  # noqa: BLE001
+            bad(f"YuNet: {e}")
     m, tol, lines = cfg["measure"], cfg["tolerance"], cfg["lines"]
     roi = tuple(float(v) for v in a.roi.split(":")) if a.roi else None
     rep = Report(fm)
