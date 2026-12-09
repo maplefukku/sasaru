@@ -74,6 +74,17 @@ def main() -> int:
         if refused_en.returncode != 3 or "view-count" not in refused_en.stderr:
             print(refused_en.returncode, refused_en.stderr, refused_en.stdout, file=sys.stderr)
             return 1
+        path.write_text(text.replace(
+            "問いの未完了。開いた問いが、答えの一句まで注意を残す",
+            "100 thousand views come from the unfinished countdown",
+        ), encoding="utf-8")
+        refused_th = subprocess.run(
+            [sys.executable, str(PLAN), str(path), str(content), "--home", home, "--no-quote"],
+            check=False, capture_output=True, text=True,
+        )
+        if refused_th.returncode != 3 or "view-count" not in refused_th.stderr:
+            print(refused_th.returncode, refused_th.stderr, refused_th.stdout, file=sys.stderr)
+            return 1
     print("ok plan spread")
     return 0
 
