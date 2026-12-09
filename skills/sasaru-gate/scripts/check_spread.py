@@ -12,31 +12,52 @@ import datetime
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 import yaml
 
 PARTS = ("plays", "comments", "shares")
 WORD = re.compile(r"[A-Za-z\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
-VIEW_COUNT = re.compile(
+QTY = re.compile(
     r"(?:"
-    r"\d[\d,.]*\s*(?:万|億|k|m|million|billion)?\s*(?:回|再生|views?|plays?|comments?|shares?|いいね|高評価)"
-    r"|再生数|再生回数|視聴回数|視聴数|view\s*counts?|play\s*counts?|コメント数|シェア数|フォロワー比"
-    r"|\d+(?:\.\d+)?\s*(?:%|％)"
-    r"|(?:a\s+)?(?:million|billion)\s+views?"
+    r"\d[\d,.]*"
+    r"|\b(?:tens?|hundreds?|thousands?|millions?|billions?)\b"
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
+    r"|\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b"
+    r"|\b(?:hundred|thousand|million|billion)s?\b"
+    r"|万|億|千|百|何万|何億|何千|何百"
     r")",
     re.IGNORECASE,
 )
+SPREAD = re.compile(
+    r"(?:"
+    r"\bviews?\b|\bplays?\b|\bplayed\b|\bcomments?\b|\bshares?\b|\blikes?\b"
+    r"|\bwatchers?\b|\bviewers?\b|\bwatched\b|\bfollowers?\b|\bimpressions?\b"
+    r"|再生|視聴|コメント|シェア|いいね|高評価|保存|フォロワー|インプレッション|完走|万人"
+    r")",
+    re.IGNORECASE,
+)
+MARK = re.compile(r"(?:数(?!え)|\bcounts?\b|率|(?<=\d)割|\bpercent\b|%|％)", re.IGNORECASE)
 MIN_WORDS = 8
 
 
-def dates_to_str(obj):
+def dates_to_str(obj, seen=None):
     if isinstance(obj, (datetime.date, datetime.datetime)):
         return obj.isoformat()
+    if seen is None:
+        seen = set()
+    ident = id(obj)
     if isinstance(obj, dict):
-        return {k: dates_to_str(v) for k, v in obj.items()}
+        if ident in seen:
+            raise ValueError("yaml alias cycle")
+        seen.add(ident)
+        return {k: dates_to_str(v, seen) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [dates_to_str(v) for v in obj]
+        if ident in seen:
+            raise ValueError("yaml alias cycle")
+        seen.add(ident)
+        return [dates_to_str(v, seen) for v in obj]
     return obj
 
 
@@ -61,12 +82,22 @@ def _wordy(value) -> bool:
     return isinstance(value, str) and len(WORD.findall(value)) >= MIN_WORDS
 
 
+def _canon(value: str) -> str:
+    folded = value.casefold().strip()
+    return "".join(c for c in folded if unicodedata.category(c) != "Cf")
+
+
 def _count_claim(value) -> bool:
     if isinstance(value, bool):
         return False
     if isinstance(value, (int, float)):
         return True
-    return isinstance(value, str) and VIEW_COUNT.search(value) is not None
+    if not isinstance(value, str):
+        return False
+    qty = QTY.search(value) is not None
+    noun = SPREAD.search(value) is not None
+    mark = MARK.search(value) is not None
+    return (qty and noun) or (noun and mark) or (qty and mark)
 
 
 def _part_view(raw):
@@ -98,7 +129,7 @@ def _check_part(name, raw, errors):
         errors.append(f"{path}: this field is words, not a view-count claim.")
     if not _wordy(mechanism) or not _wordy(trigger):
         errors.append(f"{path}: name the psychological mechanism and what in the format triggers it.")
-    elif isinstance(mechanism, str) and isinstance(trigger, str) and mechanism.strip() == trigger.strip():
+    elif isinstance(mechanism, str) and isinstance(trigger, str) and _canon(mechanism) == _canon(trigger):
         errors.append(
             f"{path}: the mechanism and the trigger are the same words. "
             "Name the mechanism, and name what in the format triggers it."
@@ -145,7 +176,7 @@ def check_spread(playbook) -> dict:
             view = _part_view(raw.get(name))
             if view is not None:
                 parts[name] = view
-        mechanisms = [parts[n]["mechanism"] for n in PARTS if n in parts and parts[n]["mechanism"]]
+        mechanisms = [_canon(parts[n]["mechanism"]) for n in PARTS if n in parts and parts[n]["mechanism"]]
         if len(mechanisms) == 3 and len(set(mechanisms)) < 3:
             errors.append(
                 "spreadPsychology: plays, comments, and shares are three mechanisms. One mechanism copied three times is not the reading."
