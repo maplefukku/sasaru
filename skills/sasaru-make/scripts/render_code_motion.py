@@ -32,8 +32,16 @@ from pathlib import Path
 
 HYPERFRAMES = "0.8.196"
 GSAP_URL = "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"
+GSAP_SHA256 = "c174bfce53a729418d57a8ad8625e7247c793a22fef8e2851e3cfa3de9cd8280"
 GOOGLE_FONTS_API = "https://api.github.com/repos/google/fonts/contents/{lic}/{dir}"
 LICENSE_DIRS = {"ofl": "OFL-1.1", "apache": "Apache-2.0"}
+FETCH_HOSTS = frozenset({
+    "cdn.jsdelivr.net",
+    "raw.githubusercontent.com",
+    "objects.githubusercontent.com",
+    "media.githubusercontent.com",
+})
+API_HOSTS = frozenset({"api.github.com"})
 STATIC_WEIGHTS = {"thin": 100, "extralight": 200, "light": 300, "regular": 400, "medium": 500,
                   "semibold": 600, "bold": 700, "extrabold": 800, "black": 900}
 EASE = {"linear": "none", "ease-in": "power2.in", "ease-out": "power2.out", "ease-in-out": "power2.inOut"}
@@ -65,15 +73,45 @@ def cache_dir() -> Path:
     return d
 
 
-def fetch(url: str, dest: Path) -> Path:
-    if dest.exists() and dest.stat().st_size > 0:
+def hostname(url: str) -> str:
+    return ((urllib.parse.urlsplit(url).hostname or "").lower().rstrip("."))
+
+
+def require_https_host(url: str, allowed: frozenset[str]) -> None:
+    parts = urllib.parse.urlsplit(url)
+    host = hostname(url)
+    if parts.scheme != "https" or host not in allowed:
+        raise InputError(f"https の許可ホスト以外は開きません: {parts.scheme}://{host}")
+
+
+def dest_name(name: str) -> str:
+    """A listing entry must be a single path segment so it cannot escape the cache dir."""
+    if not isinstance(name, str) or not name or name != Path(name).name or name in {".", ".."}:
+        raise InputError(f"file name must be a basename: {name}")
+    return name
+
+
+def fetch(url: str, dest: Path, digest: str | None = None) -> Path:
+    require_https_host(url, FETCH_HOSTS)
+    if dest.exists() and dest.stat().st_size > 0 and (digest is None or sha256(dest) == digest):
         return dest
+    if dest.exists():
+        dest.unlink()
     dest.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": "sasaru-make"})
     tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
-    with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f)
-    tmp.replace(dest)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            require_https_host(r.geturl(), FETCH_HOSTS)
+            with open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f)
+        if digest and sha256(tmp) != digest:
+            raise InputError(f"checksum mismatch for {dest.name}")
+        tmp.replace(dest)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
     return dest
 
 
@@ -86,9 +124,12 @@ def google_font(family: str) -> dict:
         return json.loads(meta.read_text())
     listing = None
     for lic in LICENSE_DIRS:
+        api = GOOGLE_FONTS_API.format(lic=lic, dir=dirname)
+        require_https_host(api, API_HOSTS)
         try:
             with urllib.request.urlopen(urllib.request.Request(
-                    GOOGLE_FONTS_API.format(lic=lic, dir=dirname), headers={"User-Agent": "sasaru-make"}), timeout=60) as r:
+                    api, headers={"User-Agent": "sasaru-make"}), timeout=60) as r:
+                require_https_host(r.geturl(), API_HOSTS)
                 listing, lic_dir = json.load(r), lic
                 break
         except urllib.error.HTTPError:
@@ -97,7 +138,7 @@ def google_font(family: str) -> dict:
         raise InputError(f"font {family}: not found under ofl/ or apache/ in google/fonts; give brand.font.file")
     files, license_file = [], None
     for item in listing:
-        name = item["name"]
+        name = dest_name(item["name"])
         if name.endswith(".ttf"):
             files.append({"path": str(fetch(item["download_url"], root / name)), "name": name})
         elif name in ("OFL.txt", "LICENSE.txt"):
@@ -488,7 +529,7 @@ def main() -> int:
         if hf.exists():
             shutil.rmtree(hf)
         (hf / "assets").mkdir(parents=True)
-        gsap = fetch(GSAP_URL, cache_dir() / "vendor" / "gsap-3.14.2.min.js")
+        gsap = fetch(GSAP_URL, cache_dir() / "vendor" / "gsap-3.14.2.min.js", GSAP_SHA256)
         shutil.copyfile(gsap, hf / "assets" / "gsap.min.js")
         font_css, names, font_records = resolve_fonts(plan, hf)
         (hf / "index.html").write_text(build_html(plan, font_css, names, hf), encoding="utf-8")

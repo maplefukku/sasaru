@@ -58,11 +58,14 @@ import numpy as np
 
 MODELS = {
     "face": ("face_landmarker.task",
-             "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"),
+             "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+             "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"),
     "hand": ("hand_landmarker.task",
-             "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"),
+             "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+             "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"),
     "pose": ("pose_landmarker_lite.task",
-             "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"),
+             "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+             "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"),
 }
 
 AUDIO_SR = 16000
@@ -98,14 +101,31 @@ def cache_dir(arg: str | None) -> Path:
 
 
 def model_path(cache: Path, key: str) -> Path:
-    name, url = MODELS[key]
-    dest = cache / "mediapipe" / name
-    if not dest.exists():
-        log(f"fetching {url} -> {dest}")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
-        urllib.request.urlretrieve(url, tmp)
+    name, url, digest = MODELS[key]
+    return fetch(url, cache / "mediapipe" / name, digest)
+
+
+def fetch(url: str, dest: Path, digest: str) -> Path:
+    if not url.startswith("https://"):
+        raise InputError(f"https でない URL は開きません: {url}")
+    if dest.exists() and dest.stat().st_size > 0 and sha256(dest) == digest:
+        return dest
+    if dest.exists():
+        dest.unlink()
+    log(f"fetching {url} -> {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
+    req = urllib.request.Request(url, headers={"User-Agent": "sasaru-ingest"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+        if sha256(tmp) != digest:
+            raise InputError(f"checksum mismatch for {dest.name}")
         tmp.replace(dest)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
     return dest
 
 

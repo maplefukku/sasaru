@@ -238,6 +238,16 @@ def synth_music(bpm: float, dur: float, hits: list[float]) -> np.ndarray:
     return (0.5 * y / np.abs(y).max()).astype(np.float32)
 
 
+def test_labels_url_is_https():
+    assert ae.LABELS_URL.startswith("https://")
+
+
+def test_fetch_refuses_http(tmp_path):
+    with pytest.raises(ae.InputError, match="https"):
+        ae.fetch("http://storage.googleapis.com/us_audioset/youtube_corpus/v1/csv/class_labels_indices.csv",
+                 tmp_path / "class_labels_indices.csv")
+
+
 @pytest.mark.skipif(os.environ.get("SASARU_SLOW") != "1", reason="set SASARU_SLOW=1 to run the models")
 def test_end_to_end_on_synthetic_drums_with_effects(tmp_path):
     import jsonschema
