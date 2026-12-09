@@ -85,6 +85,21 @@ def main() -> int:
         if refused_th.returncode != 3 or "view-count" not in refused_th.stderr:
             print(refused_th.returncode, refused_th.stderr, refused_th.stdout, file=sys.stderr)
             return 1
+        copied = text.replace(
+            "    mechanism: 自分の面倒を一文で返す自己参照",
+            '    mechanism: "問いの未完了。開いた問いが、答えの一句まで注意を残す "',
+        ).replace(
+            "    mechanism: 言い当てられた面倒を、同じ習慣の相手に渡す実用",
+            '    mechanism: "問いの未完了。開いた問いが、答えの一句まで注意を残す  "',
+        )
+        path.write_text(copied, encoding="utf-8")
+        refused_copy = subprocess.run(
+            [sys.executable, str(PLAN), str(path), str(content), "--home", home, "--no-quote"],
+            check=False, capture_output=True, text=True,
+        )
+        if refused_copy.returncode != 3 or "copied" not in refused_copy.stderr:
+            print(refused_copy.returncode, refused_copy.stderr, refused_copy.stdout, file=sys.stderr)
+            return 1
     print("ok plan spread")
     return 0
 

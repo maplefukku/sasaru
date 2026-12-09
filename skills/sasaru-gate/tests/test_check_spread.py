@@ -121,6 +121,8 @@ VIEW_COUNT_CLAIMS = (
     "comment count is the reason the format keeps going",
     "follower count grew because the last tier stays hidden",
     "100万人が最後まで見た理由は未完了の穴である",
+    "8割まで見られる密度の表で視線が残る",
+    "ten million impressions come from the unfinished list ending",
 )
 
 
@@ -144,6 +146,17 @@ def case_view_count_is_not_the_field():
     )
     playbook_ok = check_spread(fm)
     assert playbook_ok["ok"], playbook_ok
+    for allowed_claim in (
+        "the work is done after comments fill the last remaining gap",
+        "attention stays because comments fill the unfinished last item",
+        "何かのコメントで穴を埋めたくなる形式である仕組み",
+        "数えのコメントが最後の一行まで残る形式である",
+        "役割が3つある形式で最後まで視線が残る文章",
+        "FOMO loop",
+    ):
+        fm["spreadPsychology"]["plays"]["mechanism"] = allowed_claim
+        allowed_result = check_spread(fm)
+        assert allowed_result["ok"], (allowed_claim, allowed_result)
 
 
 def case_basis_must_be_inferred():
@@ -208,6 +221,18 @@ def case_copied_mechanism_is_refused():
     spaced_result = check_spread(spaced)
     assert not spaced_result["ok"], spaced_result
     assert any("copied" in e for e in spaced_result["errors"]), spaced_result
+    cased = payoff()
+    cased["spreadPsychology"] = json.loads(json.dumps(BRIDGE))
+    cased["spreadPsychology"]["comments"]["mechanism"] = base.swapcase()
+    cased["spreadPsychology"]["shares"]["mechanism"] = base
+    cased_result = check_spread(cased)
+    assert not cased_result["ok"], cased_result
+    zw = payoff()
+    zw["spreadPsychology"] = json.loads(json.dumps(BRIDGE))
+    zw["spreadPsychology"]["comments"]["mechanism"] = base + "\u200b"
+    zw["spreadPsychology"]["shares"]["mechanism"] = base
+    zw_result = check_spread(zw)
+    assert not zw_result["ok"], zw_result
 
 
 def case_short_mechanism_is_not_words():
@@ -274,7 +299,7 @@ def case_cli_alias_cycle_is_unreadable():
     assert proc.returncode == 2, (proc.returncode, proc.stderr, proc.stdout)
     result = json.loads(proc.stdout)
     assert result["ok"] is False
-    assert any("unreadable" in e for e in result["errors"]), result
+    assert any("unreadable" in e and "yaml alias cycle" in e for e in result["errors"]), result
 
 
 def main() -> int:
