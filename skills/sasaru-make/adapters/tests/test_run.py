@@ -142,7 +142,8 @@ class XaiRun(AdapterCase):
 
     def test_download_must_be_public_https(self):
         for url in ("http://vidgen.x.ai/r.mp4", "https://169.254.169.254/latest/meta-data/", "https://localhost/r.mp4",
-                    "file:///etc/passwd"):
+                    "https://localhost./r.mp4", "https://metadata.google.internal./latest/meta-data/",
+                    "https://printer.local/r.mp4", "file:///etc/passwd"):
             fake = FakeTransport(
                 ("POST", "https://api.x.ai/v1/videos/generations", resp(200, {"request_id": "r"})),
                 ("GET", "https://api.x.ai/v1/videos/r", resp(200, {"status": "done", "video": {"url": url}})),

@@ -10,8 +10,10 @@ Reports Pearson r against the voice RMS envelope at the best lag within +-search
 The landmark model (free) is cached in $SASARU_CACHE (default ~/.cache/sasaru). Prints JSON. Exit 0 ok, 2 bad input.
 """
 import argparse
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -23,8 +25,38 @@ import numpy as np
 from mediapipe.tasks.python import BaseOptions, vision
 
 URL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+SHA256 = "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
 CACHE = Path(os.environ.get("SASARU_CACHE", Path.home() / ".cache" / "sasaru"))
 SR = 16000
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch(url: str, dest: Path, digest: str) -> Path:
+    if dest.exists() and dest.stat().st_size > 0 and sha256(dest) == digest:
+        return dest
+    if dest.exists():
+        dest.unlink()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
+    req = urllib.request.Request(url, headers={"User-Agent": "sasaru-gate"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+        if sha256(tmp) != digest:
+            raise RuntimeError(f"checksum mismatch for {dest.name}")
+        tmp.replace(dest)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
+    return dest
 
 
 def main():
@@ -37,10 +69,7 @@ def main():
     if not Path(a.video).is_file() or not Path(a.voice).is_file():
         print("video or voice not found", file=sys.stderr)
         sys.exit(2)
-    model = CACHE / "face_landmarker.task"
-    if not model.is_file():
-        CACHE.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(URL, model)
+    model = fetch(URL, CACHE / "face_landmarker.task", SHA256)
 
     lm = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(model)), running_mode=vision.RunningMode.VIDEO, num_faces=2))

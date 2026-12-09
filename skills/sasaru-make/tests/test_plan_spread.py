@@ -2,8 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6,<7", "jsonschema>=4.23,<5"]
 # ///
-"""plan.py reads spreadPsychology and refuses a view-count claim."""
-
 from __future__ import annotations
 
 import json
@@ -64,6 +62,17 @@ def main() -> int:
             return 1
         if (Path(home) / "cuts" / "spread-cut" / "cut.json").read_text(encoding="utf-8").find("120万回") != -1:
             print("view count was written into the earlier plan", file=sys.stderr)
+            return 1
+        path.write_text(text.replace(
+            "問いの未完了。開いた問いが、答えの一句まで注意を残す",
+            "1.2 million views keep people watching this format forever now",
+        ), encoding="utf-8")
+        refused_en = subprocess.run(
+            [sys.executable, str(PLAN), str(path), str(content), "--home", home, "--no-quote"],
+            check=False, capture_output=True, text=True,
+        )
+        if refused_en.returncode != 3 or "view-count" not in refused_en.stderr:
+            print(refused_en.returncode, refused_en.stderr, refused_en.stdout, file=sys.stderr)
             return 1
     print("ok plan spread")
     return 0

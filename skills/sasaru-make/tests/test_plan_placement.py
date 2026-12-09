@@ -2,7 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6,<7", "jsonschema>=4.23,<5"]
 # ///
-"""plan.py reads productPlacement and does not invent an end card or an explainer."""
 
 from __future__ import annotations
 
@@ -54,6 +53,14 @@ def main() -> int:
             return 1
     code, out = run("cut: extra-card\nendCard: 名前を出す\n")
     if code != 3 or "endCard" not in out:
+        print(out, file=sys.stderr)
+        return 1
+    code, out = run("cut: en-pitch\nsubject: Download the app now\n")
+    if code != 3 or "pitch-shaped" not in out:
+        print(out, file=sys.stderr)
+        return 1
+    code, out = run("cut: list-pitch\nsubject:\n  - 商品の機能を紹介してダウンロードして\n")
+    if code != 3 or "pitch-shaped" not in out:
         print(out, file=sys.stderr)
         return 1
     print("ok plan placement")
