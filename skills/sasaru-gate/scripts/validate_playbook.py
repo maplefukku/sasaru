@@ -21,6 +21,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
+from check_flow import check_flow  # noqa: E402
 from check_placement import check_placement  # noqa: E402
 from check_spread import check_spread  # noqa: E402
 
@@ -378,6 +379,8 @@ def validate(fm, body, path=None, schema_path=None, template_path=None, work=Non
         errors.append(f"placement: {msg}")
     for msg in check_spread(fm)["errors"]:
         errors.append(f"spread: {msg}")
+    for msg in check_flow(fm)["errors"]:
+        errors.append(f"flow: {msg}")
     return errors, warnings, wording
 
 

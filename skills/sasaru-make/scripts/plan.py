@@ -52,6 +52,16 @@ def load_spread():
     return mod
 
 
+def load_flow():
+    import importlib.util
+
+    path = PLUGIN_DIR / "skills" / "sasaru-gate" / "scripts" / "check_flow.py"
+    spec = importlib.util.spec_from_file_location("sasaru_check_flow", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 ADAPTERS = SKILL_DIR / "adapters"
 GATE = PLUGIN_DIR / "skills" / "sasaru-gate" / "scripts" / "check_cut.py"
 
@@ -669,6 +679,9 @@ class Plan:
         if not spread["ok"]:
             raise Refused("spread psychology:\n  " + "\n  ".join(spread["errors"]))
         self.spread = spread["spreadPsychology"]
+        flow = load_flow().check_flow(self.pb)
+        if not flow["ok"]:
+            raise Refused("watched-to-the-end flow:\n  " + "\n  ".join(flow["errors"]))
         self.cut_dir = home_dir(self.args.home) / "cuts" / self.cut_id
         self.cut_dir.mkdir(parents=True, exist_ok=True)
         route = self.route()
