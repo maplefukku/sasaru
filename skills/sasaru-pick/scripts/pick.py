@@ -36,7 +36,6 @@ def load_placement():
 
 
 def load_spread():
-    """The check-spread-psychology tool. Same function the gate script runs."""
     import importlib.util
 
     path = PLUGIN_ROOT / "skills" / "sasaru-gate" / "scripts" / "check_spread.py"

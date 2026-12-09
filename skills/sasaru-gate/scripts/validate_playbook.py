@@ -384,7 +384,7 @@ def main():
         text = Path(a.playbook).read_text(encoding="utf-8")
         fm, body = split_playbook(text)
         errors, warnings, wording = validate(fm, body, a.playbook, a.schema, a.template, a.work, full_text=text)
-    except (OSError, ValueError, yaml.YAMLError) as e:
+    except (OSError, ValueError, yaml.YAMLError, RecursionError) as e:
         print(json.dumps({"file": a.playbook, "ok": False, "errors": [f"unreadable: {e}"]}, ensure_ascii=False))
         sys.exit(2)
     print(json.dumps({"file": Path(a.playbook).name, "ok": not errors, "errors": errors, "warnings": warnings, "wording": wording},

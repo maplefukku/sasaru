@@ -4,12 +4,6 @@
 # ///
 """Read why a playbook's format gets plays, comments, and shares.
 
-The field is `spreadPsychology`. It is words the agent writes: three psychological
-mechanisms, not a view count. A beat with role payoff means the format's job is to
-be watched to the end, and omitting the field is then not allowed. null is not a value.
-Each part names the mechanism and what in the format triggers it, and marks the
-inference as inferred.
-
 Usage: uv run --script check_spread.py --playbook <playbook.md>
 Prints one JSON object. Exit 0 pass, 2 unreadable input, 3 the reading failed.
 """
@@ -26,9 +20,10 @@ PARTS = ("plays", "comments", "shares")
 WORD = re.compile(r"[A-Za-z\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]")
 VIEW_COUNT = re.compile(
     r"(?:"
-    r"\d[\d,.]*\s*(?:万|億)?\s*(?:回|再生|views?|plays?|comments?|shares?|いいね|高評価)"
-    r"|再生数|視聴回数|視聴数|view\s*counts?|play\s*counts?|コメント数|シェア数|フォロワー比"
+    r"\d[\d,.]*\s*(?:万|億|k|m|million|billion)?\s*(?:回|再生|views?|plays?|comments?|shares?|いいね|高評価)"
+    r"|再生数|再生回数|視聴回数|視聴数|view\s*counts?|play\s*counts?|コメント数|シェア数|フォロワー比"
     r"|\d+(?:\.\d+)?\s*(?:%|％)"
+    r"|(?:a\s+)?(?:million|billion)\s+views?"
     r")",
     re.IGNORECASE,
 )
@@ -36,7 +31,6 @@ MIN_WORDS = 8
 
 
 def dates_to_str(obj):
-    """safe_load turns ingestedAt and asOf into date objects; callers compare strings."""
     if isinstance(obj, (datetime.date, datetime.datetime)):
         return obj.isoformat()
     if isinstance(obj, dict):
@@ -57,7 +51,6 @@ def split_playbook(text):
 
 
 def watch_to_end(fm) -> bool:
-    """A payoff beat is the completion the format asks the viewer to stay for."""
     beats = fm.get("beats") if isinstance(fm, dict) else None
     if not isinstance(beats, list):
         return False
@@ -117,7 +110,6 @@ def _check_part(name, raw, errors):
 
 
 def check_spread(playbook) -> dict:
-    """Return ok, errors, and the reading. Omitting the field is allowed only with no payoff beat."""
     errors = []
     fm = playbook if isinstance(playbook, dict) else {}
     if not isinstance(playbook, dict):
@@ -169,7 +161,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     try:
         fm = split_playbook(Path(args.playbook).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError) as exc:
+    except (OSError, UnicodeDecodeError, ValueError, yaml.YAMLError, RecursionError) as exc:
         print(json.dumps({"ok": False, "errors": [f"unreadable: {exc}"]}, ensure_ascii=False))
         return 2
     result = check_spread(fm)
