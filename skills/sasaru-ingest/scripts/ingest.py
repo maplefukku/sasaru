@@ -35,6 +35,7 @@ Exit codes: 0 draft written, 2 bad input or prep failed.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OPTIONAL = ["caption_boxes", "camera_motion", "audio_events", "people_voice"]
 GATE_VALIDATE = HERE.parents[1] / "sasaru-gate" / "scripts" / "validate_playbook.py"
+PLAYBOOK_ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+def valid_playbook_id(pid: str) -> bool:
+    return bool(pid) and bool(PLAYBOOK_ID.fullmatch(pid)) and len(pid) <= 64
 
 
 def log(*a):
@@ -85,6 +91,9 @@ def main():
     ap.add_argument("--step-timeout", type=int, default=1800)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    if not valid_playbook_id(a.id):
+        log("--id must be kebab-case, at most 64 characters")
+        return 2
 
     missing = [t for t in ("uv", "ffmpeg", "ffprobe") if shutil.which(t) is None]
     if missing:

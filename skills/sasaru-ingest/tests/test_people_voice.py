@@ -124,5 +124,32 @@ def test_bad_input_exits_2(tmp_path):
     assert pv.main([str(tmp_path / "missing.mp4"), str(tmp_path / "w")]) == 2
 
 
+def test_fetch_refuses_http(tmp_path):
+    with pytest.raises(pv.InputError, match="https"):
+        pv.fetch("http://storage.googleapis.com/x", tmp_path / "x.task", "ab" * 32)
+
+
+def test_fetch_rejects_checksum_mismatch(tmp_path, monkeypatch):
+    import io
+
+    class Fake:
+        def __init__(self):
+            self._buf = io.BytesIO(b"not-the-model-bytes")
+
+        def read(self, n=-1):
+            return self._buf.read() if n is None or n < 0 else self._buf.read(n)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(pv.urllib.request, "urlopen", lambda *a, **k: Fake())
+    with pytest.raises(pv.InputError, match="checksum"):
+        pv.fetch("https://storage.googleapis.com/x", tmp_path / "m.task", "ab" * 32)
+    assert not (tmp_path / "m.task").exists()
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q", *sys.argv[1:]]))

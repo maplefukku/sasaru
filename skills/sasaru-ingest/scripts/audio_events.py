@@ -93,7 +93,8 @@ FPS = SR // HOP
 
 PANNS_URL = "https://zenodo.org/record/3987831/files/Cnn14_DecisionLevelMax_mAP%3D0.385.pth?download=1"
 PANNS_FILE = "Cnn14_DecisionLevelMax_mAP=0.385.pth"
-LABELS_URL = "http://storage.googleapis.com/us_audioset/youtube_corpus/v1/csv/class_labels_indices.csv"
+LABELS_URL = "https://storage.googleapis.com/us_audioset/youtube_corpus/v1/csv/class_labels_indices.csv"
+LABELS_SHA256 = "cdd1049833c4b86127c2773ac0d14a2754b6a6d0d1798002ed5c66e699708429"
 
 SPEECH_CLASSES = [
     "Speech",
@@ -174,13 +175,27 @@ def cache_dir(arg: str | None) -> Path:
     return d
 
 
-def fetch(url: str, dest: Path) -> Path:
-    if not dest.exists():
-        log(f"fetching {url} -> {dest}")
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
-        urllib.request.urlretrieve(url, tmp)
+def fetch(url: str, dest: Path, digest: str | None = None) -> Path:
+    if not url.startswith("https://"):
+        raise InputError(f"https でない URL は開きません: {url}")
+    if dest.exists() and dest.stat().st_size > 0 and (digest is None or sha256(dest) == digest):
+        return dest
+    if dest.exists():
+        dest.unlink()
+    log(f"fetching {url} -> {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(f"{dest.suffix}.{os.getpid()}.part")
+    req = urllib.request.Request(url, headers={"User-Agent": "sasaru-ingest"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+        if digest and sha256(tmp) != digest:
+            raise InputError(f"checksum mismatch for {dest.name}")
         tmp.replace(dest)
+    except BaseException:
+        if tmp.exists():
+            tmp.unlink()
+        raise
     return dest
 
 
@@ -413,7 +428,7 @@ def sfx_type(label: str) -> str:
 class Panns:
     def __init__(self, cache: Path):
         labels_csv = Path.home() / "panns_data" / "class_labels_indices.csv"
-        fetch(LABELS_URL, labels_csv)
+        fetch(LABELS_URL, labels_csv, LABELS_SHA256)
         ckpt = fetch(PANNS_URL, cache / PANNS_FILE)
         with contextlib.redirect_stdout(sys.stderr):
             from panns_inference import SoundEventDetection, labels

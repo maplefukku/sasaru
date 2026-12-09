@@ -4,7 +4,7 @@
 
 ショート動画を一本渡すと型を読んで playbook として残し、型を選んで自分のコンテンツで作る。ルーターと原則のスキル、playbook のスキーマ（`schema/playbook.schema.json`）とテンプレート（`templates/playbook.md`）、取り込み（`sasaru-ingest`）、選択（`sasaru-pick`）、制作（`sasaru-make`）、ゲート（`sasaru-gate`）の四つの役、同梱の playbook 5 本（`playbooks/`）がある。絵の素材は動画生成モデルから取る。カット（タイミング、テロップ、組み立て）はコードで行い、器は Akari Video である。場面そのものをコードで描くことはルートにしない。今リポジトリが手元で組み立てる器は HyperFrames で、Akari Video への接続は無い。生成 API のアダプタ（`skills/sasaru-make/adapters/`）は見積もりと送信の口までで、実際の送信は試していない。インストールできるリリースは無い。
 
-テスト。
+テスト。CI（`.github/workflows/test.yml`）は pick、adapters、render の fetch ゲートを回す。
 
 ```bash
 uv run --script skills/sasaru-pick/tests/test_pick.py
@@ -15,6 +15,7 @@ uv run --script skills/sasaru-gate/tests/test_check_spread.py
 uv run --script skills/sasaru-make/tests/test_plan_placement.py
 uv run --script skills/sasaru-make/tests/test_plan_spread.py
 python3 -m unittest discover -s skills/sasaru-make/adapters/tests -t skills/sasaru-make/adapters/tests
+python3 skills/sasaru-make/tests/test_render_fetch.py
 ```
 
 ライセンスは MIT。条文は `LICENSE`。
