@@ -26,7 +26,6 @@ SCHEMA_PATH = PLUGIN_ROOT / "schema" / "playbook.schema.json"
 
 
 def load_placement():
-    """The check-product-placement tool. Same function the gate script runs."""
     import importlib.util
 
     path = PLUGIN_ROOT / "skills" / "sasaru-gate" / "scripts" / "check_placement.py"

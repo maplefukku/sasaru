@@ -2,7 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6,<7", "jsonschema>=4.21,<5"]
 # ///
-"""Placement checks: a product route needs words, a pitch subject fails, no slot may omit the field."""
 
 from __future__ import annotations
 
@@ -154,7 +153,7 @@ def main() -> int:
     for fn in tests:
         try:
             fn()
-        except Exception as exc:  # noqa: BLE001 - report every case
+        except AssertionError as exc:
             failed += 1
             print(f"FAIL {fn.__name__}: {exc}", file=sys.stderr)
         else:

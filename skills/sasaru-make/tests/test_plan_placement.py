@@ -2,7 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml>=6,<7", "jsonschema>=4.23,<5"]
 # ///
-"""plan.py reads productPlacement and does not invent an end card or an explainer."""
 
 from __future__ import annotations
 

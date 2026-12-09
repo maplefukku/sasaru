@@ -4,10 +4,6 @@
 # ///
 """Read where a playbook's account style places a target product.
 
-The account style is the playbook field `productPlacement`. One cut does not move it.
-Omitting the field means this format never has a product slot. It does not mean an
-end-card pitch. null is not a placement.
-
 Usage: uv run --script check_placement.py --playbook <playbook.md> [--content <content.yaml>]
 Prints one JSON object. Exit 0 pass, 2 unreadable input, 3 the placement failed.
 """
@@ -36,7 +32,6 @@ PITCH = re.compile(
 
 
 def dates_to_str(obj):
-    """safe_load turns ingestedAt and asOf into date objects; callers compare strings."""
     if isinstance(obj, (datetime.date, datetime.datetime)):
         return obj.isoformat()
     if isinstance(obj, dict):
@@ -57,7 +52,6 @@ def split_playbook(text):
 
 
 def pitch_shaped(value) -> bool:
-    """True when the subject of the video is the product, not the reference world or Moguno."""
     if isinstance(value, dict):
         if value.get("of") == "product":
             return True
@@ -79,7 +73,6 @@ def _placement_view(raw):
 
 
 def check_placement(playbook, content=None) -> dict:
-    """Return ok, errors, and the placement reading. slot false is not an end card."""
     errors = []
     fm = playbook if isinstance(playbook, dict) else {}
     if not isinstance(playbook, dict):
