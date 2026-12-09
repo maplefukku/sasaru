@@ -107,7 +107,7 @@ def case_end_card_mapping_is_pitch_shaped():
     result = check_placement(fm, {"endCard": {"of": "product", "words": "buy now"}})
     assert not result["ok"], result
     assert any("content.endCard" in e for e in result["errors"]), result
-    cta = check_placement(fm, {"endCard": {"cta": "ダウンロードして"}})
+    cta = check_placement(fm, {"endCard": {"cta": "今すぐダウンロード"}})
     assert not cta["ok"] and any("content.endCard" in e for e in cta["errors"]), cta
 
 
@@ -135,6 +135,17 @@ def case_english_and_download_now_are_pitch():
         result = check_placement(fm)
         assert not result["ok"] and any("pitch-shaped" in e for e in result["errors"]), (words, result)
     assert pitch_shaped("アプリの使い方") is False
+    assert pitch_shaped("今すぐ試して") is True
+    assert pitch_shaped("商品の機能を紹介してダウンロードして") is True
+
+
+def case_study_copy_is_not_a_pitch():
+    for words in ("今すぐ試せる勉強法を一つ見せる", "参考書をダウンロードして読んだ日の話"):
+        assert pitch_shaped(words) is False, words
+        fm, _ = base()
+        fm["subject"] = {"of": "reference-world", "words": words}
+        result = check_placement(fm)
+        assert result["ok"], (words, result)
 
 
 def case_content_subject_list_is_pitch():
@@ -200,6 +211,7 @@ def main() -> int:
         case_pitch_shaped_does_not_follow_cycles,
         case_bare_directness_is_not_words,
         case_english_and_download_now_are_pitch,
+        case_study_copy_is_not_a_pitch,
         case_content_subject_list_is_pitch,
         case_unknown_beat_is_not_a_placement,
         case_cli_cycle_does_not_crash,

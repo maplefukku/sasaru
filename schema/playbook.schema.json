@@ -65,7 +65,7 @@
       "allOf": [
         {
           "not": {
-            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回|再生|[Vv]iews?|[Pp]lays?)|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
+            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回再生|再生|[Vv]iews?|[Pp]lays?)|(?:万|億)\\s*回|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
           }
         }
       ]
@@ -80,7 +80,7 @@
         },
         {
           "not": {
-            "pattern": "(?:^|\\n)\\s*(?:[Ss]hot\\s+)?b?\\d+\\s*[.)）．、]"
+            "pattern": "(?:^|\\n)\\s*(?:[Ss]hot\\s+)?b?\\d+\\s*(?:\\.(?!\\d)|[)）．、])"
           }
         },
         {
@@ -105,7 +105,7 @@
         },
         {
           "not": {
-            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回|再生|[Vv]iews?|[Pp]lays?)|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
+            "pattern": "\\d[\\d,.]*\\s*(?:万|億|[kKmM]|[Mm]illion|[Bb]illion)?\\s*(?:回再生|再生|[Vv]iews?|[Pp]lays?)|(?:万|億)\\s*回|再生数|再生回数|視聴回数|視聴数|[Vv]iew\\s*[Cc]ounts?|[Pp]lay\\s*[Cc]ounts?|(?:[Aa]\\s+)?(?:[Mm]illion|[Bb]illion)\\s+[Vv]iews?"
           }
         }
       ]

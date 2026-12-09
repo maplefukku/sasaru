@@ -113,6 +113,14 @@ def english_pitch_message_is_refused():
 
 
 @case
+def study_copy_with_try_or_download_is_not_refused():
+    for message in ("今すぐ試せる勉強法を一つ見せる", "参考書をダウンロードして読んだ日の話"):
+        _, r = run({"content": {"kind": "勉強法のコツ", "message": message}, "durationSec": 12}, LIB)
+        assert r["status"] != "refused", (message, r)
+        assert r["status"] in ("picked", "no-fit", "need-info"), (message, r)
+
+
+@case
 def no_content():
     _, r = run({"durationSec": 15}, LIB)
     assert r["status"] == "need-info"

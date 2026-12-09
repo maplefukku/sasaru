@@ -18,7 +18,8 @@
   work_dir/captions.json     フレームごとの箱、カード（出る秒と消える秒、中心、一行の高さ、段数、色、縁、影）、
                              字の無い区間、最後のカード、層の下書き（playbook.captions と evidence の断片）。文言は持たない。
   work_dir/source-text.json  読んだテロップの文言。--ocr のときだけ text が入る。ほかの鍵（文字起こしなど）は残し、
-                             captions の鍵だけを置き換える。playbook には入れない。
+                             from=sheet の captions 行は残して今回の行を足す。playbook には入れない。
+  work_dir/captions.ocr.json --ocr で文言が取れたとき。draft_playbook が source-text に写す。
 
 手順
   1. --step の間隔で全体を見る。箱の組が変わった間だけ、元の fps で読み直す。出る秒と消える秒はフレーム単位。
@@ -1088,8 +1089,7 @@ def build_layers(cards: list[dict], fps: float, duration: float, beats: list[dic
                 emphasis["color"] = ecolors[0]
             ev["measured"].append("emphasis.scale")
             (ev["unmeasured"] if color_mode == "white" else ev["measured"]).append("emphasis.color")
-        else:
-            ev["measured"].append("emphasis")
+        # else: emphasis is null (not applicable). Do not list it as measured.
         base_cards = [x for x in g if x["capHeightRatio"] in base]
 
         def mode(vals, default):
@@ -1157,12 +1157,14 @@ def build_layers(cards: list[dict], fps: float, duration: float, beats: list[dic
                 med = float(np.median(leads))
                 if med > 1.5 * frame:
                     show, lead = "before-onset", round(med, 3)
-                ev["measured"] += ["show", "leadSec"]
+                ev["measured"].append("show")
+                if lead is not None:
+                    ev["measured"].append("leadSec")
             else:
                 ev["unmeasured"] += ["show", "leadSec"]
         elif beats and sum(any(abs(x["tIn"] - b["tIn"]) <= 1.5 * frame for b in beats) for x in g) * 10 >= 6 * len(g):
             show = "beat-start"
-            ev["measured"] += ["show", "leadSec"]
+            ev["measured"].append("show")
         else:
             ev["unmeasured"] += ["show", "leadSec"]
 
@@ -1185,8 +1187,10 @@ def build_layers(cards: list[dict], fps: float, duration: float, beats: list[dic
             layer_beats = []
             ev["unmeasured"].append("beats")
 
-        ev["measured"] += ["capHeightRatio", "color", "stroke", "shadow", "position", "linesMax", "motionIn",
+        ev["measured"] += ["capHeightRatio", "color", "shadow", "position", "linesMax", "motionIn",
                            "motionOut", "minHoldSec", "lastCard"]
+        if stroke is not None:
+            ev["measured"].append("stroke")
         ev["inferred"] += ["role", "unit", "writingMode", "font", "plate"]
         (ev["measured"] if ocr else ev["inferred"]).append("charsPerCard")
 
@@ -1231,8 +1235,19 @@ def write_source_text(path: Path, video_name: str, texts: list[dict]) -> None:
             data = {}
     data.setdefault("schema", SOURCE_TEXT_SCHEMA)
     data.setdefault("video", video_name)
-    data["captions"] = texts
+    existing = data.get("captions") if isinstance(data.get("captions"), list) else []
+    sheet = [c for c in existing if isinstance(c, dict) and c.get("from") == "sheet"]
+    incoming = [t for t in texts if isinstance(t, dict)]
+    data["captions"] = sheet + incoming
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+
+def write_ocr_captions(path: Path, texts: list[dict]) -> None:
+    cards = [{"tIn": t.get("tIn"), "tOut": t.get("tOut"), "text": t["text"]}
+             for t in texts if isinstance(t, dict) and t.get("text")]
+    if not cards:
+        return
+    path.write_text(json.dumps({"cards": cards}, ensure_ascii=False, indent=2) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1274,6 +1289,7 @@ def main(argv: list[str] | None = None) -> int:
     cap_path = args.work_dir / "captions.json"
     cap_path.write_text(json.dumps(out["captions"], ensure_ascii=False, indent=2) + "\n")
     write_source_text(args.work_dir / "source-text.json", args.video.name, out["texts"])
+    write_ocr_captions(args.work_dir / "captions.ocr.json", out["texts"])
     res = out["captions"]
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))

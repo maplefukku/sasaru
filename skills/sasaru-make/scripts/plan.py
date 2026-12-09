@@ -592,8 +592,9 @@ class Plan:
                                        "the maker confirms the rights, then render with --accept-license"})
 
     def adapter_step(self, need: str, payload: dict, beat: str | None) -> None:
+        beat = beat or "all"
         script = ADAPTERS / f"{need.replace('-', '_')}.py"
-        sid = f"{need}-{beat}" if beat else need
+        sid = f"{need}-{beat}"
         req = {"need": need, "cutId": self.cut_id, "beat": beat, "durationSec": payload.get("durationSec"),
                "aspect": self.pb["format"]["aspect"], "fps": self.pb["format"]["fps"],
                "prompt": payload.get("prompt"), "text": payload.get("text"), "inputs": payload.get("inputs", []),

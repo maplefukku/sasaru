@@ -27,7 +27,7 @@ PITCH = re.compile(
     r"download the app(?:\s+now)?|download now|buy[\s-]*now|"
     r"機能を紹介|機能紹介|使い方を紹介|製品を紹介|製品紹介|"
     r"アプリを紹介|アプリ紹介|商品を紹介|商品の機能|商品説明|"
-    r"ダウンロードして|今すぐ試|今すぐダウンロード",
+    r"今すぐ試して|今すぐダウンロード",
     re.IGNORECASE,
 )
 

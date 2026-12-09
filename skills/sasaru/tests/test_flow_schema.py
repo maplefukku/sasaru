@@ -146,6 +146,17 @@ def main() -> int:
         print("zeigarnik", code, out, file=sys.stderr)
         return 1
 
+    allowed_stories = {
+        "again": "同じ切れ端をもう1回見ないと落ちが閉じないので、注意が最後の拍まで残る形式である。",
+        "point-four": "0.4秒で完成の名前が先に出て、普通の一手では届かない止まりがほどけるまで見る。",
+    }
+    for label, allowed_story in allowed_stories.items():
+        allowed = text.replace(f"  story: {story}", f"  story: {allowed_story}", 1)
+        code, out, allowed_cut = plan(allowed, f"flow-cut-{label}")
+        if code != 0 or not allowed_cut.is_file():
+            print(label, code, out, file=sys.stderr)
+            return 1
+
     picture = base["verbalization"]["picture"]
     undecided = copy.deepcopy(base)
     undecided["verbalization"]["picture"][0]["inferred"]["pointAt"] = "決められない"

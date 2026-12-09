@@ -20,6 +20,8 @@ jobs:
         run: python3 skills/sasaru-gate/tests/test_check_placement.py
       - name: plan placement
         run: python3 skills/sasaru-make/tests/test_plan_placement.py
+      - name: plan tts beat
+        run: python3 skills/sasaru-make/tests/test_plan_tts_beat.py
       - name: spread
         run: python3 skills/sasaru-gate/tests/test_check_spread.py
       - name: plan spread

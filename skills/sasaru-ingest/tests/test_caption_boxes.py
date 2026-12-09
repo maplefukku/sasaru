@@ -261,6 +261,8 @@ def test_ocr_writes_text_only_to_source_text(run):
     src = json.loads((work / "source-text.json").read_text())
     texts = [c["text"] or "" for c in src["captions"]]
     assert any("HELLO" in t for t in texts)
+    ocr = json.loads((work / "captions.ocr.json").read_text())
+    assert any("HELLO" in (c.get("text") or "") for c in ocr["cards"])
     raw = (work / "captions.json").read_text()
     assert "HELLO" not in raw
     a = json.loads(raw)["cards"][0]
@@ -286,6 +288,61 @@ def test_roi_limits_the_search(run):
     data = json.loads((work / "captions.json").read_text())
     assert data["cards"] == [] and data["playbook"]["captions"] == []
     assert data["roi"] == [0, H // 2, W, H]
+
+
+def _layer_card(**kw):
+    row = dict(
+        id="k001", tIn=0.0, tOut=1.0, cy=0.25, cx=0.5, color="#FFFFFF",
+        capHeightRatio=0.04, stroke=None, shadow=False, plate="none",
+        w=0.5, left=0.25, right=0.75, lines=1, chars=4, charsEstimate=4,
+        thicknessRatio=0.1, motionIn="cut", motionOut="cut",
+    )
+    row.update(kw)
+    return row
+
+
+def test_same_size_cards_do_not_measure_null_emphasis_or_stroke():
+    layers = cb.build_layers(
+        [
+            _layer_card(id="k001", tIn=0.0, tOut=1.0),
+            _layer_card(id="k002", tIn=1.1, tOut=2.2),
+        ],
+        30.0, 3.0, [], [], False, "white", [],
+    )
+    assert len(layers) == 1
+    layer = layers[0]
+    assert layer["emphasis"] is None
+    assert layer["stroke"] is None
+    assert layer["leadSec"] is None
+    measured = layer["_evidence"]["measured"]
+    assert "emphasis" not in measured
+    assert "stroke" not in measured
+    assert "leadSec" not in measured
+
+
+def test_write_source_text_keeps_sheet_rows(tmp_path):
+    path = tmp_path / "source-text.json"
+    path.write_text(json.dumps({
+        "transcript": [{"t": 0.5, "text": "keep me"}],
+        "captions": [
+            {"from": "sheet", "text": "シートの文言"},
+            {"from": "ocr", "text": "old ocr"},
+        ],
+    }))
+    cb.write_source_text(path, "clip.mp4", [{"card": "k001", "text": None}])
+    data = json.loads(path.read_text())
+    assert data["transcript"] == [{"t": 0.5, "text": "keep me"}]
+    assert any(c.get("from") == "sheet" and c["text"] == "シートの文言" for c in data["captions"])
+    assert not any(c.get("from") == "ocr" for c in data["captions"])
+    assert any(c.get("card") == "k001" for c in data["captions"])
+
+
+def test_write_ocr_captions_only_when_text_exists(tmp_path):
+    path = tmp_path / "captions.ocr.json"
+    cb.write_ocr_captions(path, [{"tIn": 0.0, "tOut": 1.0, "text": None}])
+    assert not path.exists()
+    cb.write_ocr_captions(path, [{"tIn": 0.48, "tOut": 1.74, "text": "HELLO"}])
+    assert json.loads(path.read_text())["cards"] == [{"tIn": 0.48, "tOut": 1.74, "text": "HELLO"}]
 
 
 def test_input_errors_exit_2(run, tmp_path):
