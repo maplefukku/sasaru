@@ -115,6 +115,12 @@ VIEW_COUNT_CLAIMS = (
     "1.2M views from unfinished counting of the list",
     "再生回数120万だから最後まで見る人が止まらない",
     "a million views because the hook is strong enough here",
+    "100 thousand views come from the unfinished countdown",
+    "millions of views come from the unfinished list ending",
+    "何万回も再生されるので最後まで視線が残る",
+    "comment count is the reason the format keeps going",
+    "follower count grew because the last tier stays hidden",
+    "100万人が最後まで見た理由は未完了の穴である",
 )
 
 
@@ -133,6 +139,11 @@ def case_view_count_is_not_the_field():
     )
     allowed = check_spread(fm)
     assert allowed["ok"], allowed
+    fm["spreadPsychology"]["plays"]["mechanism"] = (
+        "the 1 playbook form keeps attention through the last beat"
+    )
+    playbook_ok = check_spread(fm)
+    assert playbook_ok["ok"], playbook_ok
 
 
 def case_basis_must_be_inferred():
@@ -189,6 +200,14 @@ def case_copied_mechanism_is_refused():
     result = check_spread(fm)
     assert not result["ok"], result
     assert any("copied" in e for e in result["errors"]), result
+    spaced = payoff()
+    spaced["spreadPsychology"] = json.loads(json.dumps(BRIDGE))
+    base = spaced["spreadPsychology"]["plays"]["mechanism"]
+    spaced["spreadPsychology"]["comments"]["mechanism"] = base + " "
+    spaced["spreadPsychology"]["shares"]["mechanism"] = base + "  "
+    spaced_result = check_spread(spaced)
+    assert not spaced_result["ok"], spaced_result
+    assert any("copied" in e for e in spaced_result["errors"]), spaced_result
 
 
 def case_short_mechanism_is_not_words():
@@ -206,6 +225,7 @@ def case_pick_skips_a_view_count():
     for claim in (
         "120万回再生されたから止まる",
         "1.2 million views keep people watching this format forever now",
+        "100 thousand views come from the unfinished countdown",
     ):
         with tempfile.TemporaryDirectory() as d:
             Path(d, "list-countdown-captions.md").write_text(src.replace(old, claim), encoding="utf-8")
