@@ -18,23 +18,23 @@ import yaml
 QTY = re.compile(
     r"(?:"
     r"\d[\d,.]*"
-    r"|tens?|hundreds?|thousands?|millions?|billions?"
-    r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve"
-    r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety"
-    r"|hundred|thousand|million|billion"
-    r"|万|億|千|百|何"
+    r"|\b(?:tens?|hundreds?|thousands?|millions?|billions?)\b"
+    r"|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b"
+    r"|\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b"
+    r"|\b(?:hundred|thousand|million|billion)s?\b"
+    r"|万|億|千|百|何万|何億|何千|何百"
     r")",
     re.IGNORECASE,
 )
 SPREAD = re.compile(
     r"(?:"
     r"\bviews?\b|\bplays?\b|\bplayed\b|\bcomments?\b|\bshares?\b|\blikes?\b"
-    r"|\bwatchers?\b|\bviewers?\b|\bwatched\b|\bfollowers?\b"
+    r"|\bwatchers?\b|\bviewers?\b|\bwatched\b|\bfollowers?\b|\bimpressions?\b"
     r"|再生|視聴|コメント|シェア|いいね|高評価|保存|フォロワー|インプレッション|完走|万人"
     r")",
     re.IGNORECASE,
 )
-MARK = re.compile(r"(?:数|\bcounts?\b|率|割|\bpercent\b|%|％)", re.IGNORECASE)
+MARK = re.compile(r"(?:数(?!え)|\bcounts?\b|率|(?<=\d)割|\bpercent\b|%|％)", re.IGNORECASE)
 SKIP = {("spread", "comment", "count")}
 
 

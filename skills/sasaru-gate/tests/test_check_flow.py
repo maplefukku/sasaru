@@ -23,8 +23,16 @@ THOUSAND = "100 thousand views come from the unfinished countdown and last beat�
 MILLIONS = "millions of views come from the unfinished list ending that stays open。"
 MANY_WAN = "何万回も再生されるので最後まで視線が残る形式であり、見る人は最後の拍まで残る。"
 COMMENT = "comment count is the reason the format keeps going until the last beat。"
+IMPRESSIONS = "ten million impressions come from the unfinished list ending that stays open。"
 ZEIGARNIK = "Zeigarnik unfinished tasks keep attention until the last beat lands here。"
 MACHINE = "物語の機械: 完成の名前が先に出て、普通の一手では届かない止まりが続き、その止まりがほどけるまで見る人は次の秒を待つ。人がその場でこの順を言い直せる。"
+ORDINARY = (
+    "the work is done after comments fill the last remaining gap until the last beat。",
+    "attention stays because comments fill the unfinished last item on this format。",
+    "何かのコメントで穴を埋めたくなる形式であり、見る人は最後の拍まで視線が残る約束である。",
+    "数えのコメントが最後の一行まで残る形式であり、見る人は最後の拍まで残る約束である。",
+    "役割が3つある形式で最後まで視線が残る文章であり、見る人は最後まで残る約束である。",
+)
 
 
 def story_of(text: str) -> str:
@@ -73,7 +81,12 @@ def case_thousand_views_story_is_refused():
 def case_millions_and_comment_count_are_refused():
     text = playbook_text()
     story = story_of(text)
-    for label, claim in (("millions", MILLIONS), ("comment", COMMENT), ("wan", MANY_WAN)):
+    for label, claim in (
+        ("millions", MILLIONS),
+        ("comment", COMMENT),
+        ("wan", MANY_WAN),
+        ("impressions", IMPRESSIONS),
+    ):
         bad = text.replace(f"  story: {story}", f"  story: {claim}", 1)
         code, cut = plan(bad, f"flow-{label}")
         assert code == 3 and not cut.exists(), (label, code)
@@ -85,6 +98,17 @@ def case_zeigarnik_story_still_plans():
     assert check_flow(split_playbook(good))["ok"], check_flow(split_playbook(good))
     code, cut = plan(good, "flow-zeigarnik")
     assert code == 0 and cut.is_file(), (code, cut)
+
+
+def case_ordinary_readings_still_plan():
+    text = playbook_text()
+    story = story_of(text)
+    for i, claim in enumerate(ORDINARY):
+        good = text.replace(f"  story: {story}", f"  story: {claim}", 1)
+        result = check_flow(split_playbook(good))
+        assert result["ok"], (claim, result)
+        code, cut = plan(good, f"flow-ordinary-{i}")
+        assert code == 0 and cut.is_file(), (claim, code, cut)
 
 
 def case_account_pattern_thousand_is_refused():
@@ -132,6 +156,7 @@ def main() -> int:
         case_thousand_views_story_is_refused,
         case_millions_and_comment_count_are_refused,
         case_zeigarnik_story_still_plans,
+        case_ordinary_readings_still_plan,
         case_account_pattern_thousand_is_refused,
         case_pick_skips_a_thousand_story,
         case_cli_on_template,
