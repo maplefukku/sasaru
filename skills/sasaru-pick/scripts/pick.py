@@ -447,7 +447,7 @@ def relaxations(closed: list) -> list[dict]:
 
 def pick(brief: dict, playbooks: dict, skipped: list, notes: list) -> dict:
     result = {"libraryCount": len(playbooks), "skipped": skipped, "notes": notes}
-    if load_placement().pitch_shaped(brief["kind"]) or load_placement().pitch_shaped(brief["message"]):
+    if load_placement().pitch_shaped(brief["message"]):
         result.update(
             status="refused",
             message="主題が商品の説明になっている。動画の主題は参照の世界か Moguno で、説明動画にはしない。",

@@ -61,7 +61,7 @@ def pitch_shaped(value) -> bool:
     if isinstance(value, dict):
         if value.get("of") == "product":
             return True
-        return pitch_shaped(value.get("words") or value.get("line") or "")
+        value = value.get("words") or value.get("line") or ""
     if not isinstance(value, str):
         return False
     return PITCH.search(value) is not None
@@ -147,7 +147,7 @@ def check_placement(playbook, content=None) -> dict:
             role = raw.get("role") if isinstance(raw, dict) else None
             if end_card is not None and role != "end-card":
                 errors.append("content.endCard: this playbook does not place an end card. Do not add one.")
-            if end_card is not None and pitch_shaped(end_card if isinstance(end_card, str) else str(end_card)):
+            if end_card is not None and pitch_shaped(end_card):
                 errors.append("content.endCard: pitch-shaped. An end card is not a product explainer.")
 
     view = _placement_view(raw if isinstance(raw, dict) else None)

@@ -17,7 +17,7 @@ TEMPLATE = ROOT / "templates" / "playbook.md"
 SCRIPTS = ROOT / "skills" / "sasaru-gate" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from check_placement import check_placement, split_playbook  # noqa: E402
+from check_placement import check_placement, pitch_shaped, split_playbook  # noqa: E402
 from validate_playbook import validate  # noqa: E402
 
 
@@ -97,6 +97,35 @@ def case_in_world_prop_passes():
     assert result["productPlacement"]["slot"] is True
 
 
+def case_end_card_mapping_is_pitch_shaped():
+    fm, _ = base()
+    fm["productPlacement"] = {
+        "beat": "b2",
+        "role": "end-card",
+        "directness": "最後に名前だけ出す",
+    }
+    result = check_placement(fm, {"endCard": {"of": "product", "words": "buy now"}})
+    assert not result["ok"], result
+    assert any("content.endCard" in e for e in result["errors"]), result
+
+
+def case_pitch_shaped_does_not_follow_cycles():
+    cycle = {}
+    cycle["of"] = "reference-world"
+    cycle["words"] = cycle
+    assert pitch_shaped(cycle) is False
+    nested = {"of": "product", "words": cycle}
+    assert pitch_shaped(nested) is True
+
+
+def case_bare_directness_is_not_words():
+    fm, _ = base()
+    fm["productPlacement"] = {"beat": "b2", "role": "prop", "directness": "true"}
+    result = check_placement(fm)
+    assert not result["ok"], result
+    assert any("directness" in e for e in result["errors"]), result
+
+
 def case_cli_on_template():
     proc = subprocess.run(
         [sys.executable, str(SCRIPTS / "check_placement.py"), "--playbook", str(TEMPLATE)],
@@ -116,6 +145,9 @@ def main() -> int:
         case_omit_when_no_slot,
         case_null_is_not_an_end_card,
         case_in_world_prop_passes,
+        case_end_card_mapping_is_pitch_shaped,
+        case_pitch_shaped_does_not_follow_cycles,
+        case_bare_directness_is_not_words,
         case_cli_on_template,
     ]
     failed = 0
