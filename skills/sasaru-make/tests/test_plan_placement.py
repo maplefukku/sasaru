@@ -55,6 +55,14 @@ def main() -> int:
     if code != 3 or "endCard" not in out:
         print(out, file=sys.stderr)
         return 1
+    code, out = run("cut: en-pitch\nsubject: Download the app now\n")
+    if code != 3 or "pitch-shaped" not in out:
+        print(out, file=sys.stderr)
+        return 1
+    code, out = run("cut: list-pitch\nsubject:\n  - 商品の機能を紹介してダウンロードして\n")
+    if code != 3 or "pitch-shaped" not in out:
+        print(out, file=sys.stderr)
+        return 1
     print("ok plan placement")
     return 0
 

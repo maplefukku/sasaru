@@ -56,14 +56,22 @@ def handles(text):
     return [h for h in found if h.lower().rstrip(".") not in CSS_AT_RULES and not h.lower().startswith("-webkit-")]
 
 
-def dates_to_str(obj):
-    """safe_load turns ingestedAt and asOf into date objects; the schema wants ISO strings."""
+def dates_to_str(obj, seen=None):
     if isinstance(obj, (datetime.date, datetime.datetime)):
         return obj.isoformat()
+    if seen is None:
+        seen = set()
+    ident = id(obj)
     if isinstance(obj, dict):
-        return {k: dates_to_str(v) for k, v in obj.items()}
+        if ident in seen:
+            return None
+        seen.add(ident)
+        return {k: dates_to_str(v, seen) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [dates_to_str(v) for v in obj]
+        if ident in seen:
+            return None
+        seen.add(ident)
+        return [dates_to_str(v, seen) for v in obj]
     return obj
 
 
