@@ -77,6 +77,36 @@ def only_broken_playbooks():
 
 
 @case
+def pitch_subject_is_refused():
+    _, r = run({"content": {"kind": "勉強法のコツ", "message": "商品の機能を紹介してダウンロードして"}}, LIB)
+    assert r["status"] == "refused", r
+    assert r["missing"][0]["field"] == "content.message"
+
+
+@case
+def fits_content_kind_is_not_a_pitch():
+    _, r = run(
+        {"content": {"kind": "アプリの機能紹介", "message": "25分で区切ると続く"}, "durationSec": 12},
+        LIB,
+    )
+    assert r["status"] == "picked" and r["pick"]["id"] == "list-countdown-captions", r
+    assert r["pick"]["productPlacement"] == {"slot": False}, r["pick"]
+
+
+@case
+def pitch_shaped_playbook_is_skipped():
+    with tempfile.TemporaryDirectory() as d:
+        src = (LIB / "list-countdown-captions.md").read_text(encoding="utf-8")
+        Path(d, "list-countdown-captions.md").write_text(
+            src.replace("三つ数える字幕だけで、言い切りまで進む", "商品の機能を紹介してダウンロードして"),
+            encoding="utf-8",
+        )
+        code, r = run({"content": {"kind": "勉強法のコツ", "message": "25分で区切ると続く"}}, Path(d))
+    assert code == 0 and r["status"] == "empty-library", r
+    assert any("商品の置き場" in s.get("reason", "") for s in r["skipped"]), r["skipped"]
+
+
+@case
 def no_content():
     _, r = run({"durationSec": 15}, LIB)
     assert r["status"] == "need-info"
