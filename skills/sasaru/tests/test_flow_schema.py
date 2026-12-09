@@ -124,12 +124,27 @@ def main() -> int:
             "物語の機械: 完成の名前が先に出て、1.2 million views keep people watching this account until the last beat。人がその場でこの順を言い直せる。",
             1,
         ),
+        "thousand": text.replace(
+            f"  story: {story}",
+            "  story: 100 thousand views come from the unfinished countdown and last beat。",
+            1,
+        ),
     }
     for label, bad in refused.items():
         code, out, bad_cut = plan(bad, f"flow-cut-{label}")
         if code != 3 or bad_cut.exists():
             print(label, code, out, file=sys.stderr)
             return 1
+
+    zeigarnik = text.replace(
+        f"  story: {story}",
+        "  story: Zeigarnik unfinished tasks keep attention until the last beat lands here。",
+        1,
+    )
+    code, out, zg_cut = plan(zeigarnik, "flow-cut-zeigarnik")
+    if code != 0 or not zg_cut.is_file():
+        print("zeigarnik", code, out, file=sys.stderr)
+        return 1
 
     picture = base["verbalization"]["picture"]
     undecided = copy.deepcopy(base)

@@ -44,6 +44,16 @@ def load_spread():
     spec.loader.exec_module(mod)
     return mod
 
+
+def load_flow():
+    import importlib.util
+
+    path = PLUGIN_ROOT / "skills" / "sasaru-gate" / "scripts" / "check_flow.py"
+    spec = importlib.util.spec_from_file_location("sasaru_check_flow", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 NEEDS = {"image-gen", "t2v", "i2v", "v2v", "r2v", "lipsync", "tts", "screen-capture", "own-footage", "stock-footage"}
 ASPECTS = {"9:16", "4:5", "1:1", "16:9"}
 VOICES = {"none", "tts-voiceover", "own-voiceover"}
@@ -133,6 +143,10 @@ def load_library(dirs: list[Path]):
             spread = load_spread().check_spread(fm)
             if not spread["ok"]:
                 skipped.append({"file": str(path), "reason": "再生・コメント・共有の心理: " + " / ".join(spread["errors"][:3])})
+                continue
+            flowed = load_flow().check_flow(fm)
+            if not flowed["ok"]:
+                skipped.append({"file": str(path), "reason": "最後まで見る流れ: " + " / ".join(flowed["errors"][:3])})
                 continue
             fm["_placement"] = placed["productPlacement"]
             fm["_spread"] = spread["spreadPsychology"]
